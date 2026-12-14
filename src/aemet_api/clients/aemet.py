@@ -51,6 +51,8 @@ class AemetClient:
         status = envelope.get("estado")
         if status == 404:  # no data for this range
             return []
+        if status == 401:
+            raise AemetUnavailableError("AEMET key invalid or expired")
         if status != 200:
             raise AemetError(f"estado={status}: {envelope.get('descripcion')}")
 
