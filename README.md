@@ -8,7 +8,7 @@ Docker and a free AEMET API key are required: [https://opendata.aemet.es/centrod
 
 ```bash
 cp .env.example .env        # create the configuration file and set AEMET_API_KEY
-docker compose up --build   # start PostgreSQL, API, and worker
+docker compose up --build   # start PostgreSQL, apply migrations, start API and worker
 ```
 
 The worker will start downloading data automatically. Once the initial synchronization is complete, `Sync finished` will appear in the logs.
@@ -74,6 +74,7 @@ Response details:
 
 - **Worker** retrieves data from AEMET and stores it in PostgreSQL.
 - **API** reads data only from PostgreSQL. User requests do not access AEMET, so API availability does not depend on the external service, and user requests do not consume its request quota.
+- **Migrations** are applied by Alembic in a separate `migrate` container (`alembic upgrade head`). The API and worker start only after it has finished successfully.
 
 Stations are stored in the `stations` table, and measurements from both stations in the `weather_observations` table, with timestamps stored in UTC. New stations can be added through `STATIONS` without changing the database schema.
 
@@ -149,7 +150,6 @@ For input parameters:
 - **Preliminary data from SYNOP.** The worker could download operational reports from Antarctic stations once an hour and store them in a separate table. After the historical archive is published, these reports could be compared with the archived 10-minute measurements, keeping both sources separate. This would make recent hourly data available with an approximately one-hour delay without mixing it with historical measurements.
 - **Precomputed aggregates.** Currently, average values are calculated from the original 10-minute measurements for every request. For example, a `monthly` request covering 37 years (the Juan Carlos I history since 1989) reads approximately 2 million rows. If precomputed averages were stored in separate tables, the same request would need to read only 444 rows. Since published historical AEMET data does not change, the worker could recalculate only the intervals affected by new measurements.
 - **Pagination.** With `aggregation=none`, requests covering long periods return a large amount of data: approximately 52,000 records per station per year. Pagination would allow retrieving the data in smaller batches.
-- **Database migrations.** Tables are currently created using `create_all`. As the project evolves, it would be better to switch to Alembic to manage schema changes without recreating the database.
 - **Integration tests.** Current tests use in-memory storage instead of PostgreSQL. Tests against a real database would make it possible to verify queries and data persistence in conditions closer to production. Additional testing ideas are described in the `TODO` comments in the test files.
 - **Separate worker scheduling.** The worker currently runs as a continuously running process and manages synchronization intervals itself. An alternative would be to schedule it using cron or Kubernetes CronJob.
 - **Metrics and monitoring.** It would be useful to track database lag relative to AEMET, the number of download errors, and API response times. This would help detect synchronization and performance issues more quickly.

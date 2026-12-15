@@ -9,7 +9,7 @@ from aemet_api.api.routes import router
 from aemet_api.core.config import Settings
 from aemet_api.core.log import setup_logging
 from aemet_api.services.weather import InvalidQueryError, WeatherService
-from aemet_api.storage.repository import MeasurementRepository, create_schema
+from aemet_api.storage.repository import MeasurementRepository
 
 
 def invalid_query(_: Request, exc: Exception) -> JSONResponse:
@@ -20,7 +20,6 @@ def invalid_query(_: Request, exc: Exception) -> JSONResponse:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings: Settings = app.state.settings
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
-    await create_schema(engine)
     app.state.weather_service = WeatherService(
         MeasurementRepository(async_sessionmaker(engine, expire_on_commit=False)),
         stations=settings.stations,

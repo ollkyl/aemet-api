@@ -8,7 +8,7 @@ from aemet_api.clients.aemet import AemetClient, AemetUnavailableError
 from aemet_api.core.config import Settings
 from aemet_api.core.log import setup_logging
 from aemet_api.services.sync import Syncer
-from aemet_api.storage.repository import MeasurementRepository, create_schema
+from aemet_api.storage.repository import MeasurementRepository
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,6 @@ async def run() -> None:
     setup_logging(settings.log_level)
 
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
-    await create_schema(engine)
 
     async with httpx.AsyncClient(timeout=30) as http:
         syncer = Syncer(

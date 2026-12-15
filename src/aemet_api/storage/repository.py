@@ -2,9 +2,9 @@ from collections.abc import Sequence
 from datetime import datetime
 from itertools import batched
 
-from sqlalchemy import DateTime, ForeignKey, Text, func, select, text
+from sqlalchemy import DateTime, ForeignKey, Text, func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from aemet_api.domain.models import Measurement
@@ -29,13 +29,6 @@ class WeatherObservation(Base):
     temperature: Mapped[float | None]
     pressure: Mapped[float | None]
     wind_speed: Mapped[float | None]
-
-
-async def create_schema(engine: AsyncEngine) -> None:
-    async with engine.begin() as connection:
-        # api and worker start together, the lock keeps them from racing
-        await connection.execute(text("SELECT pg_advisory_xact_lock(1)"))
-        await connection.run_sync(Base.metadata.create_all)
 
 
 class MeasurementRepository:
