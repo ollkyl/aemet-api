@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 
 from aemet_api.api.schemas import DataPoint, StationResult, WeatherQuery, WeatherResponse
+from aemet_api.domain.models import StationSeries, WeatherField
 from aemet_api.domain.timeutils import to_madrid_time
 from aemet_api.services.weather import WeatherService
 
@@ -26,24 +27,13 @@ async def get_weather(
     service: Annotated[WeatherService, Depends(get_weather_service)],
 ) -> WeatherResponse:
     series = await service.get_series(query.station, query.start, query.end, query.aggregation)
-    return WeatherResponse(
-        aggregation=query.aggregation,
-        results=[
-            StationResult(
-                station_id=s.station_id,
-                station=s.station_name,
-                data=[
-                    DataPoint(
-                        timestamp=to_madrid_time(p.timestamp),
-                        **{f: _round(getattr(p, f)) for f in query.fields},
-                    )
-                    for p in s.points
-                ],
-            )
-            for s in series
-        ],
-    )
+    results = [_to_station_result(s, query.fields) for s in series]
+    return WeatherResponse(aggregation=query.aggregation, results=results)
 
 
-def _round(value: float | None) -> float | None:
-    return None if value is None else round(value, 2)
+def _to_station_result(series: StationSeries, fields: list[WeatherField]) -> StationResult:
+    data = []
+    for point in series.points:
+        values = {field: getattr(point, field) for field in fields}
+        data.append(DataPoint(timestamp=to_madrid_time(point.timestamp), **values))
+    return StationResult(station_id=series.station_id, station=series.station_name, data=data)

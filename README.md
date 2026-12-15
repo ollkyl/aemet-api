@@ -16,7 +16,7 @@ The worker will start downloading data automatically. Once the initial synchroni
 The service supports downloading the entire available AEMET history (since 1989). By default, data from the last 3 years is downloaded, which takes approximately five minutes. To download the full history, set `SYNC_HISTORY_YEARS=40` in `.env`. The estimated download time is 1.5 hours.
 
 - API documentation: [http://localhost:8000/docs](http://localhost:8000/docs)
-- Database: `localhost:5433`, database name, username, and password are taken from `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` in `.env`. To connect from Docker: `docker compose exec db psql -U aemet -d aemet`.
+- Database: the name, username, and password are taken from `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` in `.env`. To connect: `docker compose exec db psql -U test -d test`.
 - Tests (without Docker; [uv](https://docs.astral.sh/uv/) required): `uv sync && uv run pytest`.
 
 ## API
@@ -75,7 +75,7 @@ Response details:
 - **Worker** retrieves data from AEMET and stores it in PostgreSQL.
 - **API** reads data only from PostgreSQL. User requests do not access AEMET, so API availability does not depend on the external service, and user requests do not consume its request quota.
 
-Measurements from both stations are stored in a single `measurements` table, with timestamps stored in UTC. New stations can be added through `STATIONS` without changing the database schema.
+Stations are stored in the `stations` table, and measurements from both stations in the `weather_observations` table, with timestamps stored in UTC. New stations can be added through `STATIONS` without changing the database schema.
 
 ### Synchronization
 
@@ -132,7 +132,7 @@ For input parameters:
 
 ## Configuration
 
-`.env.example` contains the required AEMET key and the PostgreSQL credentials. Other parameters can be added to `.env` if the default values need to be changed.
+`.env.example` contains the required AEMET key, the initial download period, and the PostgreSQL credentials. Other parameters can be added to `.env` if the default values need to be changed.
 
 | Variable | Default | Description |
 |---|---|---|
