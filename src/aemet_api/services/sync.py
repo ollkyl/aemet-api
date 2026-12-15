@@ -57,19 +57,24 @@ class Syncer:
 
     async def _sync_station(self, station_id: str, now: datetime) -> None:
         start = await self._store.latest_timestamp(station_id)
+        first_load = start is None
         if start is None:
             start = datetime(now.year - self._history_years, now.month, 1, tzinfo=UTC)
 
         while start < now:
-            measurements = await self._source.fetch_measurements(
-                station_id, start, min(start + WINDOW, now)
-            )
+            end = min(start + WINDOW, now)
+            measurements = await self._source.fetch_measurements(station_id, start, end)
             # the start is inclusive, so the last stored row comes back again
             latest = max((m.timestamp for m in measurements), default=start)
             if latest <= start:
-                break
+                if not first_load:
+                    break
+                # the station may have started recording later than the history start
+                start = end
+                continue
             await self._store.save_measurements(measurements)
             logger.info(
                 "Synced %s: %d rows up to %s", station_id, len(measurements), latest.isoformat()
             )
             start = latest
+            first_load = False
