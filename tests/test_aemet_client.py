@@ -64,3 +64,15 @@ async def test_rate_limit_is_retried() -> None:
 
 def test_time_without_offset_is_utc() -> None:
     assert _parse_time("2018-06-25T00:00:00") == datetime(2018, 6, 25, tzinfo=UTC)
+
+
+@respx.mock
+async def test_data_file_is_decoded_as_iso_8859_15() -> None:
+    row = {**ROWS[0], "nombre": "GdC Estación meteorológica"}
+    body = json.dumps([row], ensure_ascii=False).encode("iso-8859-15")
+    respx.get(URL).respond(json={"estado": 200, "datos": DATA_URL})
+    respx.get(DATA_URL).respond(content=body)
+
+    measurements = await fetch()
+
+    assert measurements[0].station_name == "GdC Estación meteorológica"
