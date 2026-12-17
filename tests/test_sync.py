@@ -1,24 +1,40 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
+from aemet_api.clients.aemet import AemetError, AemetUnavailableError
 from aemet_api.domain.models import Measurement
 from aemet_api.services.sync import Syncer
 from tests.fakes import FakeRepository, make_series
 
-# TODO: AEMET down stops the run, a failed station is skipped, several stations
-
 DAY = 144  # rows per day, one every 10 minutes
+NOW = datetime(2026, 12, 13, tzinfo=UTC)
 
 
 class FakeSource:
-    def __init__(self, measurements: list[Measurement]) -> None:
+    def __init__(
+        self, measurements: list[Measurement], errors: dict[str, AemetError] | None = None
+    ) -> None:
         self.measurements = measurements
+        self.errors = errors or {}
         self.calls: list[datetime] = []
 
     async def fetch_measurements(
         self, station_id: str, start: datetime, end: datetime
     ) -> list[Measurement]:
         self.calls.append(start)
-        return [m for m in self.measurements if start <= m.timestamp <= end]
+        if station_id in self.errors:
+            raise self.errors[station_id]
+        return [
+            m
+            for m in self.measurements
+            if m.station_id == station_id and start <= m.timestamp <= end
+        ]
+
+
+def two_stations() -> list[Measurement]:
+    first = datetime(2026, 6, 1, tzinfo=UTC)
+    return make_series(first, DAY, "89064") + make_series(first, DAY, "89070")
 
 
 async def test_loads_history_and_continues_from_last_row() -> None:
@@ -56,3 +72,35 @@ async def test_first_load_skips_windows_before_station_data() -> None:
     await Syncer(source, repository, ["89064"], history_years=3, clock=lambda: now).run_once()
 
     assert len(repository.rows) == DAY
+
+
+async def test_syncs_every_station() -> None:
+    repository = FakeRepository()
+
+    await Syncer(
+        FakeSource(two_stations()), repository, ["89064", "89070"], 1, clock=lambda: NOW
+    ).run_once()
+
+    assert {station_id for station_id, _ in repository.rows} == {"89064", "89070"}
+
+
+async def test_rejected_station_is_skipped() -> None:
+    source = FakeSource(two_stations(), errors={"89064": AemetError("estado=403")})
+    repository = FakeRepository()
+
+    await Syncer(source, repository, ["89064", "89070"], 1, clock=lambda: NOW).run_once()
+
+    assert {station_id for station_id, _ in repository.rows} == {"89070"}
+
+
+async def test_aemet_down_stops_the_run() -> None:
+    source = FakeSource(two_stations(), errors={"89064": AemetUnavailableError("HTTP 503")})
+    repository = FakeRepository()
+    syncer = Syncer(source, repository, ["89064", "89070"], 1, clock=lambda: NOW)
+
+    with pytest.raises(AemetUnavailableError):
+        await syncer.run_once()
+
+    # the second station isn't tried, it would hit the same outage
+    assert len(source.calls) == 1
+    assert not repository.rows

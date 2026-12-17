@@ -4,9 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from aemet_api.domain.models import Aggregation
-from aemet_api.domain.timeutils import get_bucket_start, to_madrid_time
-
-# TODO: monthly buckets, naive/ambiguous input in localize()
+from aemet_api.domain.timeutils import get_bucket_start, localize, to_madrid_time, to_utc
 
 tzset = getattr(time, "tzset", None)  # not available on Windows
 
@@ -42,6 +40,32 @@ def test_hourly_start_of_dst() -> None:
 )
 def test_daily_dst_day(first: datetime, hours: int, label: str) -> None:
     assert bucket_labels(first, hours, Aggregation.DAILY) == [label]
+
+
+def test_monthly_bucket_follows_madrid_calendar() -> None:
+    # 23:50 on 31 March and 00:00 on 1 April in Madrid, summer time
+    last_of_march = datetime(2026, 3, 31, 21, 50, tzinfo=UTC)
+    first_of_april = datetime(2026, 3, 31, 22, 0, tzinfo=UTC)
+
+    labels = [
+        to_madrid_time(get_bucket_start(t, Aggregation.MONTHLY)).isoformat()
+        for t in (last_of_march, first_of_april)
+    ]
+
+    assert labels == ["2026-03-01T00:00:00+01:00", "2026-04-01T00:00:00+02:00"]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        # 02:30 happens twice on this day, the first one (summer time) is taken
+        (datetime(2026, 10, 25, 2, 30), datetime(2026, 10, 25, 0, 30, tzinfo=UTC)),
+        # 02:30 doesn't exist on this day, it's read with the winter offset
+        (datetime(2026, 3, 29, 2, 30), datetime(2026, 3, 29, 1, 30, tzinfo=UTC)),
+    ],
+)
+def test_localize(value: datetime, expected: datetime) -> None:
+    assert to_utc(localize(value)) == expected
 
 
 @pytest.mark.skipif(tzset is None, reason="needs time.tzset")
