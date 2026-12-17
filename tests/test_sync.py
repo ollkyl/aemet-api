@@ -41,11 +41,13 @@ async def test_loads_history_and_continues_from_last_row() -> None:
     # like the last AEMET batch: December to mid-March
     source = FakeSource(make_series(datetime(2025, 12, 1, tzinfo=UTC), 103 * DAY))
     repository = FakeRepository()
+    repository.loading.add("89064")
     now = datetime(2026, 12, 13, tzinfo=UTC)
     syncer = Syncer(source, repository, ["89064"], history_years=1, clock=lambda: now)
 
     await syncer.run_once()
     assert len(repository.rows) == 103 * DAY
+    assert not repository.loading
 
     source.calls.clear()
     await syncer.run_once()

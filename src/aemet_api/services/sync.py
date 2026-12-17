@@ -23,6 +23,8 @@ class MeasurementStore(Protocol):
 
     async def save_measurements(self, measurements: Sequence[Measurement]) -> None: ...
 
+    async def mark_loaded(self, station_id: str, at: datetime) -> None: ...
+
 
 class Syncer:
     """Continues from the last stored measurement of each station.
@@ -78,3 +80,6 @@ class Syncer:
             )
             start = latest
             first_load = False
+
+        # loaded_at is set once, on the first run that reaches the present
+        await self._store.mark_loaded(station_id, now)

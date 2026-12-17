@@ -39,3 +39,13 @@ class StationSeries:
     station_id: str
     station_name: str
     points: list[AggregatedPoint]
+
+
+@dataclass(frozen=True, slots=True)
+class StationStatus:
+    station_id: str
+    station_name: str
+    # UTC, the earliest and the latest stored measurement
+    loaded_from: datetime | None
+    loaded_until: datetime | None
+    loading: bool  # the first download hasn't finished yet

@@ -18,12 +18,14 @@ PARAMS: dict[str, str | list[str]] = {
 
 
 @pytest.fixture
-async def client() -> AsyncIterator[httpx.AsyncClient]:
+def repository() -> FakeRepository:
     # 25 hours of data starting at Madrid midnight on the day summer time ends
     first = datetime(2026, 10, 24, 22, tzinfo=UTC)
-    repository = FakeRepository(
-        make_series(first, 25 * 6, "89064") + make_series(first, 25 * 6, "89070")
-    )
+    return FakeRepository(make_series(first, 25 * 6, "89064") + make_series(first, 25 * 6, "89070"))
+
+
+@pytest.fixture
+async def client(repository: FakeRepository) -> AsyncIterator[httpx.AsyncClient]:
     service = WeatherService(repository, ["89064", "89070"])
     app = create_app(Settings(aemet_api_key="test", database_url="unused", _env_file=None))
     app.dependency_overrides[get_weather_service] = lambda: service
@@ -104,3 +106,21 @@ async def test_start_with_or_without_offset(client: httpx.AsyncClient, start: st
         "2026-10-25T00:10:00+02:00",
         "2026-10-25T00:20:00+02:00",
     ]
+
+
+async def test_period_still_loading(client: httpx.AsyncClient, repository: FakeRepository) -> None:
+    repository.loading.add("89064")
+
+    loaded = await client.get("/api/v1/weather", params=PARAMS | {"end": "2026-10-25T12:00:00"})
+    not_loaded = await client.get("/api/v1/weather", params=PARAMS)
+
+    assert loaded.status_code == 200
+    assert not_loaded.status_code == 503
+
+
+async def test_status(client: httpx.AsyncClient, repository: FakeRepository) -> None:
+    repository.loading.add("89064")
+
+    response = await client.get("/api/v1/status")
+
+    assert [s["loading"] for s in response.json()] == [True, False]

@@ -44,3 +44,11 @@ class StationResult(BaseModel):
 class WeatherResponse(BaseModel):
     aggregation: Aggregation
     results: list[StationResult]
+
+
+class StationStatusResult(BaseModel):
+    station_id: str
+    station: str
+    loaded_from: datetime | None
+    loaded_until: datetime | None
+    loading: bool

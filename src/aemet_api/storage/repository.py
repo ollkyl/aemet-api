@@ -2,12 +2,12 @@ from collections.abc import Sequence
 from datetime import datetime
 from itertools import batched
 
-from sqlalchemy import DateTime, ForeignKey, Text, func, select
+from sqlalchemy import DateTime, ForeignKey, Text, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from aemet_api.domain.models import Measurement
+from aemet_api.domain.models import Measurement, StationStatus
 
 
 class Base(DeclarativeBase):
@@ -19,6 +19,8 @@ class Station(Base):
 
     station_id: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text)
+    # set once, when the first download of the station reaches the present
+    loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WeatherObservation(Base):
@@ -77,6 +79,35 @@ class MeasurementRepository:
         async with self._sessions() as session:
             name: str | None = await session.scalar(query)
         return name
+
+    async def station_status(self, station_id: str) -> StationStatus:
+        query = (
+            select(
+                Station.name,
+                Station.loaded_at,
+                func.min(WeatherObservation.timestamp),
+                func.max(WeatherObservation.timestamp),
+            )
+            .join(WeatherObservation)
+            .where(Station.station_id == station_id)
+            .group_by(Station.name, Station.loaded_at)
+        )
+        async with self._sessions() as session:
+            row = (await session.execute(query)).one_or_none()
+
+        if row is None:  # nothing stored yet
+            return StationStatus(station_id, station_id, None, None, loading=True)
+        name, loaded_at, loaded_from, loaded_until = row
+        return StationStatus(station_id, name, loaded_from, loaded_until, loading=loaded_at is None)
+
+    async def mark_loaded(self, station_id: str, at: datetime) -> None:
+        query = (
+            update(Station)
+            .where(Station.station_id == station_id, Station.loaded_at.is_(None))
+            .values(loaded_at=at)
+        )
+        async with self._sessions.begin() as session:
+            await session.execute(query)
 
     async def save_measurements(self, measurements: Sequence[Measurement]) -> None:
         if not measurements:

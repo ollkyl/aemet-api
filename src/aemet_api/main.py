@@ -8,12 +8,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from aemet_api.api.routes import router
 from aemet_api.core.config import Settings
 from aemet_api.core.log import setup_logging
-from aemet_api.services.weather import InvalidQueryError, WeatherService
+from aemet_api.services.weather import DataNotReadyError, InvalidQueryError, WeatherService
 from aemet_api.storage.repository import MeasurementRepository
 
 
 def invalid_query(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+def data_not_ready(_: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 @asynccontextmanager
@@ -38,4 +42,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.include_router(router)
     app.add_exception_handler(InvalidQueryError, invalid_query)
+    app.add_exception_handler(DataNotReadyError, data_not_ready)
     return app
