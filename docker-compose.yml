@@ -29,6 +29,14 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    depends_on:
+      - api
+
   db:
     image: postgres:17-alpine
     environment:

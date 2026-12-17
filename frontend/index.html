@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AEMET Antarctic weather</title>
+  </head>
+  <body>
+    <main>
+      <h1>AEMET Antarctic weather</h1>
+
+      <div id="banner" hidden>
+        <div>
+          <p id="banner-text"></p>
+          <div id="progress"></div>
+        </div>
+        <button id="banner-close" type="button" aria-label="Close" hidden>×</button>
+      </div>
+
+      <form id="query">
+        <fieldset>
+          <legend>Start, Madrid time</legend>
+          <input name="start-date" type="date" value="2025-10-26" required />
+          <select name="start-hour" class="hours"></select>
+          <select name="start-minute" class="minutes"></select>
+        </fieldset>
+        <fieldset>
+          <legend>End, Madrid time</legend>
+          <input name="end-date" type="date" value="2025-10-27" required />
+          <select name="end-hour" class="hours"></select>
+          <select name="end-minute" class="minutes"></select>
+        </fieldset>
+
+        <fieldset>
+          <legend>Stations</legend>
+          <label><input type="checkbox" name="station" value="89064" checked /> 89064 (Juan Carlos I)</label>
+          <label><input type="checkbox" name="station" value="89070" checked /> 89070 (Gabriel de Castilla)</label>
+        </fieldset>
+
+        <label>
+          Aggregation
+          <select name="aggregation">
+            <option value="none">None (10 minutes)</option>
+            <option value="hourly" selected>Hourly</option>
+            <option value="daily">Daily</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+
+        <fieldset>
+          <legend>Fields</legend>
+          <label><input type="checkbox" name="fields" value="temperature" checked /> Temperature</label>
+          <label><input type="checkbox" name="fields" value="pressure" /> Pressure</label>
+          <label><input type="checkbox" name="fields" value="wind_speed" /> Wind speed</label>
+        </fieldset>
+
+        <button type="submit">Load data</button>
+      </form>
+
+      <p id="spinner" hidden><span></span>Loading data…</p>
+      <p id="error" hidden></p>
+      <div id="toolbar" hidden>
+        <p>Scroll or pinch to zoom, drag to move, double-click to reset.</p>
+        <button id="download" type="button">Download CSV</button>
+      </div>
+      <div id="charts"></div>
+      <table id="values"></table>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

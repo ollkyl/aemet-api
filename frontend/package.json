@@ -1,0 +1,17 @@
+{
+  "name": "aemet-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.3",
+    "chartjs-plugin-zoom": "^3.0.2"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
