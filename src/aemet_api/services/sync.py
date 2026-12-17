@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Protocol
 
 from aemet_api.clients.aemet import AemetError, AemetUnavailableError
@@ -38,13 +38,13 @@ class Syncer:
         source: Source,
         store: MeasurementStore,
         stations: Sequence[str],
-        history_years: int,
+        start_date: date,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._source = source
         self._store = store
         self._stations = stations
-        self._history_years = history_years
+        self._start_date = start_date
         self._clock = clock
 
     async def run_once(self) -> None:
@@ -61,7 +61,7 @@ class Syncer:
         start = await self._store.latest_timestamp(station_id)
         first_load = start is None
         if start is None:
-            start = datetime(now.year - self._history_years, now.month, 1, tzinfo=UTC)
+            start = datetime.combine(self._start_date, time(), tzinfo=UTC)
 
         while start < now:
             end = min(start + WINDOW, now)

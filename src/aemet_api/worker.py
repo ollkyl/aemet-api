@@ -24,7 +24,7 @@ async def run() -> None:
             AemetClient(http, settings.aemet_base_url, settings.aemet_api_key.get_secret_value()),
             MeasurementRepository(async_sessionmaker(engine, expire_on_commit=False)),
             settings.stations,
-            settings.sync_history_years,
+            settings.sync_start_date,
         )
         while True:
             try:

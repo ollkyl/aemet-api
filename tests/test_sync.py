@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -9,6 +9,7 @@ from tests.fakes import FakeRepository, make_series
 
 DAY = 144  # rows per day, one every 10 minutes
 NOW = datetime(2026, 12, 13, tzinfo=UTC)
+START = date(2025, 12, 1)
 
 
 class FakeSource:
@@ -43,7 +44,7 @@ async def test_loads_history_and_continues_from_last_row() -> None:
     repository = FakeRepository()
     repository.loading.add("89064")
     now = datetime(2026, 12, 13, tzinfo=UTC)
-    syncer = Syncer(source, repository, ["89064"], history_years=1, clock=lambda: now)
+    syncer = Syncer(source, repository, ["89064"], start_date=START, clock=lambda: now)
 
     await syncer.run_once()
     assert len(repository.rows) == 103 * DAY
@@ -61,7 +62,7 @@ async def test_gap_shorter_than_window_is_skipped() -> None:
     repository = FakeRepository(first)
     now = datetime(2026, 12, 13, tzinfo=UTC)
 
-    await Syncer(source, repository, ["89064"], history_years=1, clock=lambda: now).run_once()
+    await Syncer(source, repository, ["89064"], start_date=START, clock=lambda: now).run_once()
 
     assert len(repository.rows) == 2 * DAY
 
@@ -71,7 +72,9 @@ async def test_first_load_skips_windows_before_station_data() -> None:
     repository = FakeRepository()
     now = datetime(2026, 12, 13, tzinfo=UTC)
 
-    await Syncer(source, repository, ["89064"], history_years=3, clock=lambda: now).run_once()
+    await Syncer(
+        source, repository, ["89064"], start_date=date(2023, 12, 1), clock=lambda: now
+    ).run_once()
 
     assert len(repository.rows) == DAY
 
@@ -80,7 +83,7 @@ async def test_syncs_every_station() -> None:
     repository = FakeRepository()
 
     await Syncer(
-        FakeSource(two_stations()), repository, ["89064", "89070"], 1, clock=lambda: NOW
+        FakeSource(two_stations()), repository, ["89064", "89070"], START, clock=lambda: NOW
     ).run_once()
 
     assert {station_id for station_id, _ in repository.rows} == {"89064", "89070"}
@@ -90,7 +93,7 @@ async def test_rejected_station_is_skipped() -> None:
     source = FakeSource(two_stations(), errors={"89064": AemetError("estado=403")})
     repository = FakeRepository()
 
-    await Syncer(source, repository, ["89064", "89070"], 1, clock=lambda: NOW).run_once()
+    await Syncer(source, repository, ["89064", "89070"], START, clock=lambda: NOW).run_once()
 
     assert {station_id for station_id, _ in repository.rows} == {"89070"}
 
@@ -98,7 +101,7 @@ async def test_rejected_station_is_skipped() -> None:
 async def test_aemet_down_stops_the_run() -> None:
     source = FakeSource(two_stations(), errors={"89064": AemetUnavailableError("HTTP 503")})
     repository = FakeRepository()
-    syncer = Syncer(source, repository, ["89064", "89070"], 1, clock=lambda: NOW)
+    syncer = Syncer(source, repository, ["89064", "89070"], START, clock=lambda: NOW)
 
     with pytest.raises(AemetUnavailableError):
         await syncer.run_once()
